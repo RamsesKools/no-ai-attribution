@@ -12,7 +12,7 @@ uv tool install git+https://github.com/RamsesKools/no-ai-attribution
 
 Use `pipx install git+https://github.com/RamsesKools/no-ai-attribution` if you prefer pipx.
 
-## Approach 1: Git template for new repositories
+## Approach 1: Git template
 
 This is the preferred approach if you use pre-commit regularly.
 It avoids changing `core.hooksPath` and automatically adds the hook to repositories created afterwards.
@@ -25,7 +25,27 @@ chmod +x ~/.config/git/template/hooks/commit-msg
 git config --global init.templateDir ~/.config/git/template
 ```
 
-For an existing repository, copy the hook into its local hooks directory:
+### New repositories
+
+`git init` and `git clone` copy the template into `.git/hooks`, so every repository created after the setup above gets the hook.
+Tools that clone with `--template`, or machines where `init.templateDir` is unset, skip it.
+
+### Existing repositories
+
+Git only applies the template at `init` and `clone`, so repositories created earlier have no hook and are silently unguarded.
+Re-running `git init` in a repository copies the template hook in, and never overwrites an existing `commit-msg` hook.
+
+Backfill every repository under a directory (linked worktrees share the main repository's hooks, so they are covered too):
+
+```sh
+find ~/code -maxdepth 4 -type d -name .git -prune -exec sh -c \
+  '[ -e "$1/hooks/commit-msg" ] || git -C "$1/.." init -q' _ {} \;
+```
+
+A repository that already has a `commit-msg` hook, such as a pre-commit shim, is skipped.
+Guard those through the pre-commit configuration below.
+
+To copy the hook into a single repository by hand instead:
 
 ```sh
 install -d .git/hooks
@@ -33,6 +53,8 @@ curl -fsSL https://raw.githubusercontent.com/RamsesKools/no-ai-attribution/main/
   -o .git/hooks/commit-msg
 chmod +x .git/hooks/commit-msg
 ```
+
+### Repositories that use pre-commit
 
 If the repository already uses pre-commit, the preferred option is to add this repository to its `.pre-commit-config.yaml`:
 
